@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>PDF与电子书保留排版AI双语翻译</title>
+  <link rel="stylesheet" href="../kit/ui/kit.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body class="kit">
+  <header class="kit-header">
+    <div class="kit-brand">
+      <img src="../icon.png" alt="" onerror="this.style.display='none'">
+      <div>
+        <h1 data-kit-text="title">PDF与电子书保留排版AI双语翻译</h1>
+        <p>保留原书样式 / 数学公式 / 代码块 · 支持 EPUB3 / PDF / TXT / MD · 搭配 ebookdl / wenkudl</p>
+      </div>
+    </div>
+    <nav class="kit-tabs" id="main-tabs">
+      <button class="kit-tab active" data-view="work">翻译工作台</button>
+      <button class="kit-tab" data-view="glossary">术语表与缓存</button>
+      <button class="kit-tab" data-view="ai">AI 模型配置</button>
+      <button class="kit-tab" data-view="history">导出历史</button>
+    </nav>
+    <div class="kit-header-actions">
+      <span class="kit-badge" id="model-pill">DeepSeek</span>
+      <span class="kit-muted" data-kit-text="version">v1.0.0</span>
+    </div>
+  </header>
+
+  <main class="kit-main">
+    <!-- 视图 1：翻译工作台 -->
+    <section class="kit-view active" id="view-work">
+      <div class="kit-stack">
+        <!-- 拖拽导入区 + 书籍摘要 -->
+        <div class="bt-dropzone" id="dropzone">
+          <div class="bt-drop-left">
+            <div class="bt-drop-icon">A/文</div>
+            <div>
+              <div class="bt-drop-title" id="book-title">拖放 EPUB / PDF / TXT / Markdown 文件到这里，或点击选择</div>
+              <div class="bt-drop-sub" id="book-meta">自动保留原书 CSS、插图、目录、数学公式与代码块；支持断点记忆缓存，随时暂停续翻</div>
+            </div>
+          </div>
+          <div class="kit-row">
+            <button class="kit-btn primary" id="btn-pick">选择电子书</button>
+            <button class="kit-btn ghost" id="btn-open-out">打开输出目录</button>
+          </div>
+        </div>
+
+        <!-- 翻译控制栏 -->
+        <div class="kit-card bt-toolbar">
+          <div class="bt-ctrl-group">
+            <label class="bt-label">排版模式</label>
+            <div class="bt-seg" id="mode-seg">
+              <button type="button" class="bt-seg-btn active" data-mode="bilingual">双语对照</button>
+              <button type="button" class="bt-seg-btn" data-mode="mono">纯译文</button>
+              <button type="button" class="bt-seg-btn" data-mode="side_by_side">左右分栏</button>
+            </div>
+          </div>
+
+          <div class="bt-ctrl-group">
+            <label class="bt-label" for="sel-lang">目标语言</label>
+            <select id="sel-lang" class="kit-select" data-setting="targetLang">
+              <option value="简体中文">简体中文</option>
+              <option value="繁體中文">繁體中文</option>
+              <option value="English">English</option>
+              <option value="日本語">日本語</option>
+              <option value="한국어">한국어</option>
+              <option value="Français">Français</option>
+              <option value="Deutsch">Deutsch</option>
+              <option value="Español">Español</option>
+            </select>
+          </div>
+
+          <div class="bt-ctrl-group">
+            <label class="bt-label">导出格式</label>
+            <div class="kit-row bt-fmt-checks">
+              <label class="bt-chk"><input type="checkbox" id="fmt-pdf" checked> PDF</label>
+              <label class="bt-chk"><input type="checkbox" id="fmt-html" checked> HTML</label>
+              <label class="bt-chk"><input type="checkbox" id="fmt-md"> Markdown</label>
+            </div>
+          </div>
+
+          <div class="kit-spacer"></div>
+
+          <div class="kit-row">
+            <button class="kit-btn primary" id="btn-start" disabled>开始翻译</button>
+            <button class="kit-btn danger kit-hidden" id="btn-pause">暂停并保存缓存</button>
+          </div>
+        </div>
+
+        <!-- 实时进度条 + 输出快捷条 -->
+        <div class="kit-card bt-progress-card kit-hidden" id="progress-card">
+          <div class="kit-row">
+            <strong id="progress-label">准备中…</strong>
+            <span class="kit-badge brand" id="progress-pct">0%</span>
+            <span class="kit-muted" id="progress-detail">0 / 0 段</span>
+            <span class="kit-badge ok" id="progress-cache">缓存命中 0</span>
+          </div>
+          <div class="kit-progress" id="progress-bar"><i style="width:0%"></i></div>
+          <div class="kit-row bt-outputs kit-hidden" id="output-bar"></div>
+        </div>
+
+        <!-- 双栏主体：左侧章节列表 + 右侧实时双语预览 -->
+        <div class="bt-split">
+          <div class="kit-card bt-pane">
+            <div class="bt-pane-head">
+              <strong>章节目录</strong>
+              <div class="kit-row">
+                <button class="kit-btn sm ghost" id="btn-ch-all">全选</button>
+                <button class="kit-btn sm ghost" id="btn-ch-none">清空</button>
+              </div>
+            </div>
+            <div class="bt-chapter-list" id="chapter-list">
+              <div class="kit-empty">
+                <div class="kit-empty-title">尚未导入文档</div>
+                <div class="kit-muted">支持 EPUB / PDF / TXT / Markdown</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="kit-card bt-pane">
+            <div class="bt-pane-head">
+              <strong>实时双栏对照预览</strong>
+              <span class="kit-muted" id="preview-count">等待翻译…</span>
+            </div>
+            <div class="bt-preview-list" id="preview-list">
+              <div class="kit-empty">
+                <div class="kit-empty-title">翻译预览区</div>
+                <div class="kit-muted">开始翻译后，每一段原文与译文将实时同步对照呈现，已缓存段落瞬时跳过</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 视图 2：术语表与缓存 -->
+    <section class="kit-view" id="view-glossary">
+      <div class="kit-stack">
+        <div class="kit-card bt-card-pad">
+          <div class="bt-section-head">
+            <div>
+              <h3>术语表锁定（Glossary Lock）</h3>
+              <p class="kit-muted">每行一条，格式为 <code>原文=译文</code> 或 <code>原文 =&gt; 译文</code>，强制 AI 全书统一专有名词译法</p>
+            </div>
+            <div class="kit-row">
+              <button class="kit-btn sm ghost" id="btn-tpl-ai">加载 AI/论文模板</button>
+              <button class="kit-btn sm ghost" id="btn-tpl-cs">加载软件工程模板</button>
+              <button class="kit-btn sm primary" id="btn-save-glossary">保存术语表</button>
+            </div>
+          </div>
+          <textarea id="glossary-text" class="kit-textarea bt-glossary-area" rows="8" placeholder="Transformer=变换器&#10;Attention=注意力机制&#10;Token=词元"></textarea>
+        </div>
+
+        <div class="kit-card bt-card-pad">
+          <h3>内容保护与排版规则</h3>
+          <div class="bt-switch-grid">
+            <label class="bt-switch">
+              <input type="checkbox" data-setting="protectFormulas">
+              <span><strong>保护数学公式</strong><small>保护 LaTeX $...$ / $$...$$ / \[...\] 与 MathML &lt;math&gt; 不被改写</small></span>
+            </label>
+            <label class="bt-switch">
+              <input type="checkbox" data-setting="protectCode">
+              <span><strong>保护代码块</strong><small>跳过 &lt;pre&gt; / &lt;code&gt; / Markdown ``` 代码块与行内代码</small></span>
+            </label>
+            <label class="bt-switch">
+              <input type="checkbox" data-setting="protectCitations">
+              <span><strong>保护学术引用</strong><small>锁定 [1]、[2, 3]、[5-8] 等文献引用编号与 URL</small></span>
+            </label>
+            <label class="bt-switch">
+              <input type="checkbox" data-setting="useCache">
+              <span><strong>启用翻译记忆缓存（断点续翻）</strong><small>本地持久化已翻译段落，暂停或中断后继续翻译不重复扣费</small></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="kit-card bt-card-pad">
+          <div class="bt-section-head">
+            <div>
+              <h3>翻译记忆缓存（Translation Memory）</h3>
+              <p class="kit-muted" id="cache-summary">已缓存 0 条译文，累计节省 0 字符</p>
+            </div>
+            <div class="kit-row">
+              <button class="kit-btn sm ghost" id="btn-cache-refresh">刷新统计</button>
+              <button class="kit-btn sm danger" id="btn-cache-clear">清空本地缓存</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 视图 3：AI 模型配置 -->
+    <section class="kit-view" id="view-ai">
+      <div class="kit-stack">
+        <div class="kit-card bt-card-pad">
+          <div class="bt-section-head">
+            <div>
+              <h3>5 大协议 + 18 个国内外模型预设</h3>
+              <p class="kit-muted">选择预设后会自动填充协议、接口地址与推荐模型；无需 Key 时可选「Ollama 本地」或「免费内置翻译」</p>
+            </div>
+            <button class="kit-btn primary" id="btn-test-ai">测试连通性</button>
+          </div>
+
+          <div class="bt-form-grid">
+            <div class="bt-field">
+              <label class="bt-label" for="sel-preset">快速预设</label>
+              <select id="sel-preset" class="kit-select"></select>
+              <small class="kit-muted" id="preset-note"></small>
+            </div>
+
+            <div class="bt-field">
+              <label class="bt-label" for="sel-protocol">接口协议</label>
+              <select id="sel-protocol" class="kit-select" data-setting="protocol"></select>
+            </div>
+
+            <div class="bt-field bt-span-2">
+              <label class="bt-label" for="inp-endpoint">API Endpoint 地址</label>
+              <input id="inp-endpoint" class="kit-input" data-setting="endpoint" placeholder="https://api.deepseek.com/v1">
+            </div>
+
+            <div class="bt-field">
+              <label class="bt-label" for="inp-apikey">API Key（本地加密保存，不上传）</label>
+              <input id="inp-apikey" type="password" class="kit-input" data-setting="apiKey" placeholder="sk-...（Ollama / 免费模式留空）">
+            </div>
+
+            <div class="bt-field">
+              <label class="bt-label" for="inp-model">模型名称</label>
+              <input id="inp-model" class="kit-input" data-setting="model" placeholder="deepseek-chat / gpt-4o-mini / claude-3-5-sonnet-latest">
+            </div>
+
+            <div class="bt-field">
+              <label class="bt-label" for="inp-conc">并发请求数 (1-12)</label>
+              <input id="inp-conc" type="number" min="1" max="12" class="kit-input" data-setting="concurrency">
+            </div>
+
+            <div class="bt-field">
+              <label class="bt-label" for="inp-rpm">每分钟请求上限 RPM (0=不限)</label>
+              <input id="inp-rpm" type="number" min="0" max="600" class="kit-input" data-setting="rpm">
+            </div>
+
+            <div class="bt-field bt-span-2">
+              <label class="bt-label" for="inp-outdir">输出目录（留空则保存到下载目录/AI双语翻译）</label>
+              <div class="kit-row nowrap">
+                <input id="inp-outdir" class="kit-input kit-grow" data-setting="outputDir" placeholder="默认：下载/AI双语翻译">
+                <button class="kit-btn" type="button" data-pick-dir="outputDir">选择目录</button>
+              </div>
+            </div>
+
+            <div class="bt-field bt-span-2">
+              <label class="bt-label" for="inp-sysprompt">自定义译文风格提示（可选）</label>
+              <input id="inp-sysprompt" class="kit-input" data-setting="customSystemPrompt" placeholder="例如：采用严谨学术中文风格，保留首次出现的英文专业术语括号标注">
+            </div>
+          </div>
+
+          <div class="kit-row" style="margin-top:12px;">
+            <label class="bt-chk"><input type="checkbox" data-setting="fallbackToFree"> AI 异常时自动回退至免费内置翻译</label>
+            <label class="bt-chk"><input type="checkbox" data-setting="usePdf2zh"> 本机已装 pdf2zh 时优先委托 pdf2zh 翻译 PDF</label>
+            <span class="kit-badge" id="pdf2zh-badge">pdf2zh: 检测中</span>
+          </div>
+
+          <div class="bt-test-out kit-hidden" id="ai-test-result"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 视图 4：导出历史 -->
+    <section class="kit-view" id="view-history">
+      <div class="kit-card" id="history-box"></div>
+    </section>
+  </main>
+
+  <footer class="kit-footer">
+    <span id="me-status">正在读取账号状态…</span>
+    <span class="kit-spacer"></span>
+    <span>输出目录：</span>
+    <span class="kit-mono" data-kit-text="download-dir"></span>
+  </footer>
+
+  <script src="../kit/ui/kit.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

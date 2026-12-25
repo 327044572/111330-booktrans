@@ -1,0 +1,16 @@
+{
+  "id": "com.111330.booktrans",
+  "name": "PDF与电子书保留排版AI双语翻译",
+  "version": "1.0.2",
+  "description": "保留排版的 PDF 与电子书（EPUB3/PDF/TXT/MD）AI 双语翻译工坊：全面支持 OpenAI Chat / Responses / Anthropic Claude / Google Gemini / Ollama 五大协议与 18 个国内外预设及免费内置翻译，保护数学公式、代码块与学术引用，支持术语表锁定、双语对照/纯译文/左右分栏排版、翻译记忆缓存断点续翻与高清 HTML/Markdown/EPUB3/PDF 导出。",
+  "author": "111330.com",
+  "homepage": "https://111330.com",
+  "icon": "icon.png",
+  "standalone": true,
+  "main": "main.js",
+  "minAppVersion": "2.13.0",
+  "permissions": [
+    "membership:read",
+    "events:subscribe"
+  ]
+}
